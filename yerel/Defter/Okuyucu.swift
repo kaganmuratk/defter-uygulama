@@ -985,7 +985,7 @@ final class OkuyucuKontrol: UIViewController, PDFPageOverlayViewProvider, PKCanv
             let su = (self?.pdfView.currentPage as? BosSayfa)?.desen
             let sirali = tum.filter { $0.0 == su } + tum.filter { $0.0 != su }
             var ogeler: [UIMenuElement] = sirali.map { t in
-                UIAction(title: t.0 == su ? t.1.replacingOccurrences(of: " ekle", with: " ekle (bu sayfa gibi)") : t.1, image: UIImage(systemName: t.2)) { [weak self] _ in self?.sayfaEkle(t.0) }
+                UIAction(title: t.1, image: UIImage(systemName: t.2)) { [weak self] _ in self?.sayfaEkle(t.0) }
             }
             if su != nil, ogeler.count > 1 { ogeler = [UIMenu(options: .displayInline, children: [ogeler[0]])] + Array(ogeler.dropFirst()) }
             tamam(ogeler)

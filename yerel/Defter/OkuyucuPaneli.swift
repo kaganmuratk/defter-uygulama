@@ -49,7 +49,9 @@ struct OkuyucuPaneli: View {
             }
             .padding(22)
         }
-        .background(.ultraThinMaterial)
+        .background {   // sade: ana sayfa zemini (siyah-yeşil), gri malzeme değil
+            if Duzen.sade { Tema.masa.opacity(0.96) } else { Rectangle().fill(.ultraThinMaterial) }
+        }
         .overlay(alignment: .trailing) { Rectangle().fill(Tema.camKenar).frame(width: 1) }
     }
     @ViewBuilder
