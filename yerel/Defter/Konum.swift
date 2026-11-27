@@ -8,6 +8,7 @@ enum Konum {
         var son: String?       // part'tan en son çıkılan/bakılan sayfa
         var kaldim: String?    // "Burada kaldım" sayfası
         var nokta: [Double]?   // 2026-11-27: `son` sayfası içindeki kaydırma noktası (PDF sayfa koordinatı x, y); eski kayıtlarda yok
+        var acilis: Double?    // 2026-11-27: part'ın en son açıldığı an (ms); sade ana sayfa "kaldığın yer" ve sıralama için
     }
 
     static var url: URL { Depo.kok.appendingPathComponent("konum.json") }
@@ -37,6 +38,15 @@ enum Konum {
         kaydet(t)
     }
     static func kaldim(_ partId: String) -> String? { tum[partId]?.kaldim }
+    static func acilis(_ partId: String) -> Double? { tum[partId]?.acilis }
+    /// Part açılınca (ve kapanınca) çağrılır: "en son açılan" bilgisi
+    static func acildi(_ partId: String) {
+        var t = tum
+        var k = t[partId] ?? Kayit()
+        k.acilis = Zaman.simdi
+        t[partId] = k
+        kaydet(t)
+    }
 
     static func sonYaz(_ partId: String, _ anahtar: String) {
         var t = tum

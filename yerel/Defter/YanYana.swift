@@ -90,8 +90,11 @@ struct YanYanaSecici: View {
                             }
                         }
                     }
+                    .listRowBackground(Tema.satir)
                 }
             }
+            .scrollContentBackground(Duzen.sade ? .hidden : .automatic)
+            .background { if Duzen.sade { SadeDuman() } }
             .navigationTitle("Yan yana aç")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { kapat() } } }

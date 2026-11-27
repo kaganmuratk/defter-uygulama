@@ -78,6 +78,9 @@ final class KalemCubugu: UIView {
     private var ayarGizleme: DispatchWorkItem?
 
     private let sira = UIStackView()
+    // 2026-11-27 (Sorunlar: "bölme kısalınca dikey kalem çubuğu sığmıyor"): sıra sabit boylu ~14 düğme; gövde ekran boyuna
+    // kırpılınca düğmeler taşıyordu. Artık sıra kaydırılabilir alanda: sığarsa aynen durur, sığmazsa çubuk içinde kayar.
+    private let kaydir = CubukKaydirma()
     private let tutamac = UIView()
     private var tutGenislik: NSLayoutConstraint!
     private var tutYukseklik: NSLayoutConstraint!
@@ -85,6 +88,7 @@ final class KalemCubugu: UIView {
     private var yatayKisitlar: [NSLayoutConstraint] = []
     private var dikeyKisitlar: [NSLayoutConstraint] = []
     private var suruklemede = false
+    private var tasiyordu = false
     private var surukleBaslangic: CGPoint = .zero
 
     override init(frame: CGRect) {
@@ -153,6 +157,7 @@ final class KalemCubugu: UIView {
         let surukle = UIPanGestureRecognizer(target: self, action: #selector(cubukSurukle(_:)))
         surukle.maximumNumberOfTouches = 1
         tutamac.addGestureRecognizer(surukle)
+        kaydir.panGestureRecognizer.require(toFail: surukle)   // tutamaçtan sürükleme çubuğu taşır, kaydırmaz
         tutamac.accessibilityIdentifier = "kalemTutamac"; tutamac.isAccessibilityElement = true; tutamac.accessibilityLabel = "Çubuğu taşı"
 
         let geri = simge("arrow.uturn.backward", "Geri al") { [weak self] in self?.geriAl?() }
@@ -182,12 +187,23 @@ final class KalemCubugu: UIView {
         for v in [tutamac, ayrac0, geri, ileri, ayrac1] + araclar + [ayrac2, renkDaire, menuDugmesi] { sira.addArrangedSubview(v) }
         sira.spacing = 4; sira.alignment = .center
         sira.translatesAutoresizingMaskIntoConstraints = false
-        govde.contentView.addSubview(sira)
-        let c = govde.contentView
+        kaydir.frame = govde.contentView.bounds
+        kaydir.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        kaydir.showsHorizontalScrollIndicator = false
+        kaydir.showsVerticalScrollIndicator = false
+        kaydir.alwaysBounceHorizontal = false; kaydir.alwaysBounceVertical = false
+        kaydir.delaysContentTouches = false          // düğmeler beklemeden tepki versin
+        kaydir.backgroundColor = .clear
+        kaydir.accessibilityIdentifier = "kalemKaydir"
+        govde.contentView.addSubview(kaydir)
+        kaydir.addSubview(sira)
+        let c = kaydir.contentLayoutGuide, f = kaydir.frameLayoutGuide
         yatayKisitlar = [sira.leadingAnchor.constraint(equalTo: c.leadingAnchor, constant: 8), sira.trailingAnchor.constraint(equalTo: c.trailingAnchor, constant: -10),
-                         sira.centerYAnchor.constraint(equalTo: c.centerYAnchor)]
+                         sira.topAnchor.constraint(equalTo: c.topAnchor), sira.bottomAnchor.constraint(equalTo: c.bottomAnchor),
+                         sira.heightAnchor.constraint(equalTo: f.heightAnchor)]
         dikeyKisitlar = [sira.topAnchor.constraint(equalTo: c.topAnchor, constant: 8), sira.bottomAnchor.constraint(equalTo: c.bottomAnchor, constant: -10),
-                         sira.centerXAnchor.constraint(equalTo: c.centerXAnchor)]
+                         sira.leadingAnchor.constraint(equalTo: c.leadingAnchor), sira.trailingAnchor.constraint(equalTo: c.trailingAnchor),
+                         sira.widthAnchor.constraint(equalTo: f.widthAnchor)]
 
         renkSatiri.axis = .horizontal; renkSatiri.spacing = 10; renkSatiri.alignment = .center
         kalinlikCubugu.addAction(UIAction { [weak self] _ in self?.kalinlikDegisti() }, for: .valueChanged)
@@ -303,6 +319,14 @@ final class KalemCubugu: UIView {
         case .sagUst: o = CGPoint(x: sag, y: ust)
         }
         govde.frame = CGRect(origin: o, size: boy)
+        // Sığmıyorsa kaydırma açık ve göstergesi bir kez görünür (gizli araç olduğunu belli eder)
+        let tam = sira.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        let tasar = konum.dikey ? tam.height + 18 > boy.height + 0.5 : tam.width + 18 > boy.width + 0.5
+        kaydir.isScrollEnabled = tasar
+        kaydir.showsVerticalScrollIndicator = tasar && konum.dikey
+        kaydir.showsHorizontalScrollIndicator = tasar && !konum.dikey
+        if tasar && !tasiyordu { kaydir.flashScrollIndicators() }
+        tasiyordu = tasar
         ayarYerlestir()
     }
     private func ayarYerlestir() {
@@ -582,4 +606,9 @@ final class RenkAlani: UIView {
         c.setLineWidth(3); c.setStrokeColor(UIColor.white.cgColor); c.strokeEllipse(in: imlec)
         c.setLineWidth(1); c.setStrokeColor(UIColor.black.withAlphaComponent(0.55).cgColor); c.strokeEllipse(in: imlec.insetBy(dx: -1.5, dy: -1.5))
     }
+}
+
+/// Kalem çubuğunun kaydırma alanı: düğmenin üstünden başlayan sürükleme de kaydırsın (UIScrollView varsayılanı UIControl'de iptal etmez)
+final class CubukKaydirma: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
 }

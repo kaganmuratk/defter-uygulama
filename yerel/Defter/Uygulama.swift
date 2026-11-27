@@ -7,6 +7,7 @@ struct DefterUygulamasi: App {
     @StateObject private var senkron = Senkron.ortak
     @Environment(\.scenePhase) private var evre
     @AppStorage("tema") private var tema = TemaSecimi.otomatik.rawValue
+    @AppStorage(Duzen.anahtar) private var duzen = "sade"
 
     var body: some Scene {
         WindowGroup {
@@ -14,7 +15,9 @@ struct DefterUygulamasi: App {
                 .environmentObject(icerik)
                 .environmentObject(senkron)
                 .tint(Tema.vurgu)
-                .preferredColorScheme(TemaSecimi(rawValue: tema)?.sema)
+                // Sade düzen hep koyu; düzen değişince tüm ekranlar yeni renk/yazı tipleriyle yeniden kurulur
+                .preferredColorScheme(duzen == "sade" ? ColorScheme.dark : TemaSecimi(rawValue: tema)?.sema)
+                .id(duzen)
                 .onOpenURL { pdfIceAl($0) }   // Paylaş/Aktar → Defter: PDF kendi kitap olur
         }
         .onChange(of: evre) { _, yeni in

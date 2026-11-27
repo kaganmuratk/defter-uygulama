@@ -7,7 +7,7 @@ final class EkranGoruntuleri: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-ornek", "-tema", "acik"]
+        app.launchArguments = ["-ornek", "-tema", "acik", "-duzen", "kartlar"]
     }
 
     private func cek(_ ad: String) {
@@ -82,7 +82,7 @@ final class EkranGoruntuleri: XCTestCase {
     }
     // Koyu tema: her ekranı yatayda gezip görüntüle (açık tema testGezinti'de görüntülenir)
     func testKoyuTema() throws {
-        app.launchArguments = ["-ornek", "-tema", "koyu"]
+        app.launchArguments = ["-ornek", "-tema", "koyu", "-duzen", "kartlar"]
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
         XCTAssertTrue(app.buttons["kitap-fizyoloji"].firstMatch.waitForExistence(timeout: 15))
@@ -102,6 +102,70 @@ final class EkranGoruntuleri: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         cek("k5-okuyucu-dikey")
+    }
+
+    // Sade düzen (R11, varsayılan): ana sayfa, arama, kendi defter, kitap/bölüm, okuyucu, Ayarlar
+    func testSadeDuzen() throws {
+        app.launchArguments = ["-ornek", "-duzen", "sade"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        XCTAssertTrue(app.buttons["kitap-fizyoloji"].firstMatch.waitForExistence(timeout: 15))
+        sleep(1)
+        cek("s1-ana-dikey")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        cek("s2-ana-yatay")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        // Yeni not → kendi defter
+        app.buttons["yeniKitap"].firstMatch.tap()
+        let cizgili = app.buttons["Çizgili defter"]
+        if cizgili.waitForExistence(timeout: 5) {
+            cizgili.tap()
+            let alan = app.alerts.textFields.firstMatch
+            if alan.waitForExistence(timeout: 5) { alan.typeText("Dalgalar"); app.alerts.buttons["Tamam"].tap() }
+        }
+        let defter = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kitap-k-'")).firstMatch
+        XCTAssertTrue(defter.waitForExistence(timeout: 5))
+        defter.tap()
+        XCTAssertTrue(app.buttons["geri"].waitForExistence(timeout: 10))
+        sleep(3)
+        cek("s3-okuyucu-defter")
+        app.buttons["geri"].tap()
+        sleep(1)
+        if app.alerts.buttons["Kaydet"].firstMatch.exists { app.alerts.buttons["Kaydet"].firstMatch.tap() }
+        sleep(1)
+        cek("s4-ana-kaldigin-yer")
+        // Arama
+        app.buttons["ara"].firstMatch.tap()
+        let ara = app.textFields["aramaAlani"]
+        if ara.waitForExistence(timeout: 3) { ara.typeText("fiz") }
+        sleep(1)
+        cek("s5-arama")
+        app.buttons["ara"].firstMatch.tap()
+        sleep(1)
+        // Hazır kitap → bölüm → part
+        let kitap = app.buttons["kitap-fizyoloji"].firstMatch
+        kitap.tap()
+        if !app.buttons["bolum-1"].waitForExistence(timeout: 3) { kitap.tap() }
+        sleep(1)
+        cek("s6-kitap")
+        if app.buttons["bolum-1"].exists { app.buttons["bolum-1"].tap() }
+        sleep(1)
+        cek("s7-bolum")
+        if app.buttons["part-01"].waitForExistence(timeout: 5) { app.buttons["part-01"].tap() }
+        sleep(7)
+        cek("s8-okuyucu-hazir")
+        if app.buttons["geri"].exists { app.buttons["geri"].tap() }
+        sleep(1)
+        if app.alerts.buttons["Kaydet"].firstMatch.exists { app.alerts.buttons["Kaydet"].firstMatch.tap() }
+        if app.buttons["geri-liste"].firstMatch.waitForExistence(timeout: 3) { app.buttons["geri-liste"].firstMatch.tap() }
+        sleep(1)
+        if app.buttons["geri-liste"].firstMatch.exists { app.buttons["geri-liste"].firstMatch.tap() }
+        sleep(1)
+        app.buttons["ayarlar"].firstMatch.tap()
+        sleep(2)
+        cek("s9-ayarlar")
     }
 
     // Kendi kitabını oluştur: yeni kitap menüsü → defter türü → ad → doğrudan okuyucu (bölüm/part adımı yok)
@@ -163,7 +227,7 @@ final class KalemSinavi: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-ornek", "-tema", "acik"]
+        app.launchArguments = ["-ornek", "-tema", "acik", "-duzen", "kartlar"]
     }
     private func cek(_ ad: String) {
         let e = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); e.name = ad; e.lifetime = .keepAlways; add(e)
@@ -212,7 +276,7 @@ final class Tur5Sinavi: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-ornek", "-tema", "acik"]
+        app.launchArguments = ["-ornek", "-tema", "acik", "-duzen", "kartlar"]
     }
     private func cek(_ ad: String) {
         let e = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); e.name = ad; e.lifetime = .keepAlways; add(e)
@@ -328,7 +392,7 @@ final class Tur6Sinavi: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-ornek", "-tema", "acik"]
+        app.launchArguments = ["-ornek", "-tema", "acik", "-duzen", "kartlar"]
     }
     private func cek(_ ad: String) {
         let e = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); e.name = ad; e.lifetime = .keepAlways; add(e)
