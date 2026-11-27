@@ -78,11 +78,19 @@ struct GeriDugmesi: View {
     @Environment(\.dismiss) private var kapat
     var body: some View {
         Button { kapat() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
-                Text(ad).font(Tema.yazi(14, .semibold))
+            if Duzen.sade {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
+                    Text(ad).font(.system(size: 15, weight: .medium)).tracking(-0.15).lineLimit(1)
+                }
+                .foregroundStyle(Tema.soluk).padding(.vertical, 10).padding(.trailing, 12).contentShape(Rectangle())
+            } else {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
+                    Text(ad).font(Tema.yazi(14, .semibold))
+                }
+                .foregroundStyle(Tema.murekkep).padding(.leading, 12).padding(.trailing, 18).padding(.vertical, 10).camYuzey(24)
             }
-            .foregroundStyle(Tema.murekkep).padding(.leading, 12).padding(.trailing, 18).padding(.vertical, 10).camYuzey(24)
         }
         .buttonStyle(.plain).accessibilityIdentifier("geri-liste")
     }
@@ -207,7 +215,7 @@ struct KutuphaneEkrani: View {
                 Spacer()
                 // Kendi kitabın: bölüm/part yok; boş defter (sayfa deseni seç) ya da PDF. Sayfalar alt alta, yukarı-aşağı kayar.
                 Menu {
-                    Button { adIstegi = AdIstegi(baslik: "Yeni klasör", ilk: "") { icerik.klasorOlustur($0) } } label: { Label("Klasör (içine defter, PDF, alt klasör)", systemImage: "folder.badge.plus") }
+                    Button { adIstegi = AdIstegi(baslik: "Yeni klasör", ilk: "") { icerik.klasorOlustur($0) } } label: { Label("Klasör", systemImage: "folder.badge.plus") }
                     Divider()
                     Button { yeniDefter("cizgili") } label: { Label("Çizgili defter", systemImage: "line.3.horizontal") }
                     Button { yeniDefter("kareli") } label: { Label("Kareli defter", systemImage: "squareshape.split.3x3") }
@@ -243,7 +251,7 @@ struct KutuphaneEkrani: View {
         if d.id.hasPrefix("k-") {
             Button { adIstegi = AdIstegi(baslik: d.klasor == true ? "Klasörün adı" : "Kitabın adı", ilk: d.baslik) { icerik.kitapAdi(d.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
             if icerik.tekPart(d) != nil {
-                Button { icerik.klasoreCevir(d.id) } label: { Label("Klasöre çevir (içine yenilerini ekle)", systemImage: "folder.badge.plus") }
+                Button { icerik.klasoreCevir(d.id) } label: { Label("Klasöre çevir", systemImage: "folder.badge.plus") }
             }
             Button(role: .destructive) { silIstegi = SilIstegi(ad: d.baslik) { icerik.kitapSil(d.id) } } label: { Label("Sil", systemImage: "trash") }
         }
@@ -277,7 +285,8 @@ struct KutuphaneEkrani: View {
     }
     private var sonAcilan: SonAcilan? {
         var en: SonAcilan?
-        for d in icerik.dersler {
+        // 2026-11-27 Kağan: "devam etme olayı sadece fizyoloji kitabında kalsın" → kendi defterler (k-) sayılmaz
+        for d in icerik.dersler where !d.id.hasPrefix("k-") {
             for p in d.bolumler.flatMap({ $0.partlar }) where p.hazir {
                 if let z = Konum.acilis(p.id), z > (en?.zaman ?? 0) { en = SonAcilan(ders: d, part: p, zaman: z) }
             }
@@ -335,7 +344,7 @@ struct KutuphaneEkrani: View {
         return VStack(spacing: 0) {
             Button { if let s = son { acDers(s.ders, s.part) } } label: {
                 VStack(spacing: 0) {
-                    Text((son.map(baslikAdi) ?? "Defter") + ",")
+                    Text((son.map(baslikAdi) ?? "Mürekkep") + ",")
                         .font(.system(size: boy, weight: .semibold)).tracking(-boy * 0.045)
                         .foregroundStyle(Tema.murekkep)
                     Text(son.map { konumYazisi($0.part) } ?? "yeni bir sayfa.")
@@ -345,9 +354,11 @@ struct KutuphaneEkrani: View {
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(son == nil).accessibilityIdentifier("devam")
-            Text(son.map { "Kaldığın yer · " + GecenZaman.yazi($0.zaman, once: true) } ?? "Ders notların burada. İlk defterini aç.")
-                .font(.system(size: 16)).tracking(-0.16).foregroundStyle(Tema.soluk).padding(.top, 16)
+            .buttonStyle(.plain).accessibilityIdentifier("devam")   // disabled yok: soluk görünmesin; boşken eylem zaten yok
+            if let s = son {
+                Text("Kaldığın yer · " + GecenZaman.yazi(s.zaman, once: true))
+                    .font(.system(size: 16)).tracking(-0.16).foregroundStyle(Tema.soluk).padding(.top, 16)
+            }
             HStack(spacing: 8) {
                 yeniMenusu { SadeHap(simge: "plus", ad: "Yeni not", birincil: true) }
                 Button {
@@ -363,7 +374,7 @@ struct KutuphaneEkrani: View {
 
     private func yeniMenusu<L: View>(@ViewBuilder _ etiket: () -> L) -> some View {
         Menu {
-            Button { adIstegi = AdIstegi(baslik: "Yeni klasör", ilk: "") { icerik.klasorOlustur($0) } } label: { Label("Klasör (içine defter, PDF, alt klasör)", systemImage: "folder.badge.plus") }
+            Button { adIstegi = AdIstegi(baslik: "Yeni klasör", ilk: "") { icerik.klasorOlustur($0) } } label: { Label("Klasör", systemImage: "folder.badge.plus") }
             Divider()
             Button { yeniDefter("cizgili") } label: { Label("Çizgili defter", systemImage: "line.3.horizontal") }
             Button { yeniDefter("kareli") } label: { Label("Kareli defter", systemImage: "squareshape.split.3x3") }
@@ -596,6 +607,84 @@ struct KitapEkrani: View {
     private var ders: Ders { icerik.dersler.first { $0.id == ilk.id } ?? ilk }   // kendi kitaplar değişince güncel hâli
     private var kendi: Bool { ilk.id.hasPrefix("k-") }
     var body: some View {
+        Group { if Duzen.sade { sadeGovde } else { kartGovde } }
+        .background(Atmosfer())
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .adSorusu($adIstegi).silOnayi($silIstegi)
+        .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
+    }
+
+    // MARK: Sade (R11): ortada başlık + tek camsı listede satırlar; kapak, istatistik kartı, açıklama yok
+    private var sadeGovde: some View {
+        let partlar = ders.bolumler.flatMap { $0.partlar }
+        let biten = partlar.filter { icerik.ilerleme[$0.id]?.durum == "bitti" }.count
+        let ogeSayisi = duzOgeler.count + altKlasorler.flatMap { $0.partlar }.count
+        let alt: String = klasorMu ? "klasör." : (ders.kaynak.map { $0 + "." } ?? "bölümler.")
+        let not: String? = klasorMu ? "\(ogeSayisi) öğe" : (kendi ? nil : "\(biten) / \(partlar.count) part")
+        return SadeSayfa(geri: "Defterler", ust: ders.baslik, alt: alt, not: not) {
+            if klasorMu { sadeKlasor } else { sadeBolumler }
+        }
+    }
+    private var ekleMenusuSade: some View {
+        Menu {
+            Button { yeniOge("cizgili") } label: { Label("Çizgili defter", systemImage: "line.3.horizontal") }
+            Button { yeniOge("kareli") } label: { Label("Kareli defter", systemImage: "squareshape.split.3x3") }
+            Button { yeniOge("noktali") } label: { Label("Noktalı defter", systemImage: "circle.grid.3x3") }
+            Button { yeniOge("duz") } label: { Label("Düz defter", systemImage: "doc") }
+            Button { pdfSec = true } label: { Label("PDF ekle", systemImage: "square.and.arrow.down") }
+            Divider()
+            Button { adIstegi = AdIstegi(baslik: "Yeni alt klasör", ilk: "") { icerik.bolumEkle(ders.id, $0) } } label: { Label("Alt klasör", systemImage: "folder.badge.plus") }
+        } label: { SadeArti() }
+        .accessibilityIdentifier("klasorEkle")
+    }
+    private var sadeKlasor: some View {
+        SadeKutu(baslik: "İçindekiler · \(duzOgeler.count + altKlasorler.count)") { ekleMenusuSade } icerik: {
+            if duzOgeler.isEmpty && altKlasorler.isEmpty { SadeBos(yazi: "Boş") }
+            ForEach(Array(altKlasorler.enumerated()), id: \.element.id) { i, b in
+                NavigationLink(value: BolumSecimi(ders: ders, bolum: b)) {
+                    SadeSatir(simge: "folder", ad: b.baslik, sag: "\(b.partlar.count) öğe", ayirici: i > 0)
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("altklasor-\(b.no)")
+                .contextMenu {
+                    Button { adIstegi = AdIstegi(baslik: "Alt klasörün adı", ilk: b.baslik) { icerik.bolumAdi(ders.id, b.no, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                    Button(role: .destructive) { silIstegi = SilIstegi(ad: b.baslik) { icerik.bolumSil(ders.id, b.no) } } label: { Label("Sil", systemImage: "trash") }
+                }
+            }
+            ForEach(Array(duzOgeler.enumerated()), id: \.element.id) { i, p in
+                SadePartSatiri(part: p, ac: ac, ayirici: i > 0 || !altKlasorler.isEmpty)
+                    .contextMenu {
+                        Button { adIstegi = AdIstegi(baslik: "Adı", ilk: p.baslik) { icerik.partAdi(ders.id, 0, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                        Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, 0, p.id) } } label: { Label("Sil", systemImage: "trash") }
+                    }
+            }
+        }
+    }
+    private var sadeBolumler: some View {
+        let devamNo: Int? = kendi ? nil : DevamYeri.bul(icerik)?.bolum.no
+        return SadeKutu(baslik: "Bölümler · \(ders.bolumler.count)") {
+            if kendi {
+                Button { adIstegi = AdIstegi(baslik: "Yeni bölüm", ilk: "Bölüm \((ders.bolumler.map { $0.no }.max() ?? 0) + 1)") { icerik.bolumEkle(ders.id, $0) } } label: { SadeArti() }
+                    .buttonStyle(.plain).accessibilityIdentifier("bolumEkle")
+            }
+        } icerik: {
+            ForEach(Array(ders.bolumler.enumerated()), id: \.element.id) { i, b in
+                let bit = b.partlar.filter { icerik.ilerleme[$0.id]?.durum == "bitti" }.count
+                NavigationLink(value: BolumSecimi(ders: ders, bolum: b)) {
+                    SadeSatir(no: "\(b.no)", ad: b.baslik, sag: kendi ? "\(b.partlar.count) part" : "\(bit) / \(b.partlar.count)", vurgulu: b.no == devamNo, ayirici: i > 0)
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("bolum-\(b.no)")
+                .contextMenu {
+                    if kendi {
+                        Button { adIstegi = AdIstegi(baslik: "Bölümün adı", ilk: b.baslik) { icerik.bolumAdi(ders.id, b.no, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                        Button(role: .destructive) { silIstegi = SilIstegi(ad: b.baslik) { icerik.bolumSil(ders.id, b.no) } } label: { Label("Sil", systemImage: "trash") }
+                    }
+                }
+            }
+        }
+    }
+
+    private var kartGovde: some View {
         GeometryReader { g in
             let genis = g.size.width > 900
             let partlar = ders.bolumler.flatMap { $0.partlar }
@@ -616,11 +705,6 @@ struct KitapEkrani: View {
                 .padding(.horizontal, genis ? 54 : 26).padding(.vertical, 30)
             }
         }
-        .background(Atmosfer())
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
-        .adSorusu($adIstegi).silOnayi($silIstegi)
-        .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
     }
     private func yeniOge(_ desen: String) {
         adIstegi = AdIstegi(baslik: "Yeni defter", ilk: "") { icerik.partEkle(ders.id, 0, ad: $0, desen: desen) }
@@ -817,8 +901,49 @@ struct BolumEkrani: View {
         .accessibilityIdentifier("partEkle")
     }
     var body: some View {
+        Group { if Duzen.sade { sadeGovde } else { kartGovde } }
+        .background(Atmosfer())
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .adSorusu($adIstegi).silOnayi($silIstegi)
+        .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
+    }
+
+    private var sadeGovde: some View {
         let biten = bolum.partlar.filter { icerik.ilerleme[$0.id]?.durum == "bitti" }.count
-        ScrollView {
+        let not: String = klasorMu ? "\(bolum.partlar.count) öğe" : (kendi ? "\(bolum.partlar.count) part" : "\(biten) / \(bolum.partlar.count) part")
+        return SadeSayfa(geri: ders.baslik, ust: bolum.baslik, alt: klasorMu ? "klasör." : "bölüm \(bolum.no).", not: not) {
+            SadeKutu(baslik: (klasorMu ? "İçindekiler · " : "Partlar · ") + "\(bolum.partlar.count)") {
+                if kendi { sadeEkle }
+            } icerik: {
+                if bolum.partlar.isEmpty { SadeBos(yazi: "Boş") }
+                ForEach(Array(bolum.partlar.enumerated()), id: \.element.id) { i, p in
+                    SadePartSatiri(part: p, ac: ac, ayirici: i > 0)
+                        .contextMenu {
+                            if kendi {
+                                Button { adIstegi = AdIstegi(baslik: "Adı", ilk: p.baslik) { icerik.partAdi(ders.id, bolum.no, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                                Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, bolum.no, p.id) } } label: { Label("Sil", systemImage: "trash") }
+                            }
+                        }
+                }
+            }
+        }
+    }
+    private var sadeEkle: some View {
+        Menu {
+            Button { yeniPart("cizgili") } label: { Label("Çizgili sayfa", systemImage: "line.3.horizontal") }
+            Button { yeniPart("kareli") } label: { Label("Kareli sayfa", systemImage: "squareshape.split.3x3") }
+            Button { yeniPart("noktali") } label: { Label("Noktalı sayfa", systemImage: "circle.grid.3x3") }
+            Button { yeniPart("duz") } label: { Label("Düz sayfa", systemImage: "doc") }
+            Divider()
+            Button { pdfSec = true } label: { Label("PDF içe aktar", systemImage: "square.and.arrow.down") }
+        } label: { SadeArti() }
+        .accessibilityIdentifier("partEkle")
+    }
+
+    private var kartGovde: some View {
+        let biten = bolum.partlar.filter { icerik.ilerleme[$0.id]?.durum == "bitti" }.count
+        return ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack { GeriDugmesi(ad: ders.baslik); Spacer(); if kendi { ekleMenusu } }
                 HStack(alignment: .bottom, spacing: 26) {
@@ -851,11 +976,6 @@ struct BolumEkrani: View {
             }
             .padding(.horizontal, 54).padding(.vertical, 30)
         }
-        .background(Atmosfer())
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
-        .adSorusu($adIstegi).silOnayi($silIstegi)
-        .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
     }
 }
 
@@ -918,10 +1038,7 @@ struct AyarEkrani: View {
                         Text("Kartlar").tag("kartlar")
                     }
                     .pickerStyle(.segmented).accessibilityIdentifier("duzenSecimi")
-                    if duzen == "sade" {
-                        Text("Sade düzen: siyah zemin, yeşil vurgu, defterler satır satır. Kartlar: önceki tasarım (açık/koyu tema seçilebilir).")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
+                    if duzen != "sade" {
                         Picker("Tema", selection: $tema) {
                             ForEach(TemaSecimi.allCases) { t in Text(t.ad).tag(t.rawValue) }
                         }
@@ -947,8 +1064,10 @@ struct AyarEkrani: View {
                         Button("Yedekten geri yükle") { geriOnay = true }.disabled(yedek.calisiyor)
                     }
                     if !yedek.durum.isEmpty { Text(yedek.durum).font(.footnote).foregroundStyle(.secondary) }
-                    Text("Kendi kitapların, çizimlerin ve notların seçtiğin klasöre kopyalanır; kaydettikçe ve uygulamadan çıkarken kendiliğinden güncellenir. Hazır kitaplar internetten yeniden iner.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    if !Duzen.sade {
+                        Text("Kendi kitapların, çizimlerin ve notların seçtiğin klasöre kopyalanır; kaydettikçe ve uygulamadan çıkarken kendiliğinden güncellenir. Hazır kitaplar internetten yeniden iner.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 .listRowBackground(Tema.satir)
                 Section("Çevrimdışı kopya") {

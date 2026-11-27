@@ -28,7 +28,7 @@ targets:
     info:
       path: Defter/Info.plist
       properties:
-        CFBundleDisplayName: Defter
+        CFBundleDisplayName: Mürekkep
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen:
@@ -54,10 +54,11 @@ targets:
         # dosya içeri kopyalanır (Documents/Inbox), onOpenURL kendi kitap olarak alır, Inbox kopyası silinir.
         CFBundleDocumentTypes:
           - CFBundleTypeName: PDF
-            CFBundleTypeRole: Viewer
+            CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - com.adobe.pdf
+        # Dosya içeri kopyalanır (Inbox), yerinde açılmaz; anahtar açıkça yazılınca Paylaş sayfası uygulamayı daha güvenilir listeler
         LSSupportsOpeningDocumentsInPlace: false
   DefterUITests:
     type: bundle.ui-testing

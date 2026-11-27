@@ -168,6 +168,68 @@ final class EkranGoruntuleri: XCTestCase {
         cek("s9-ayarlar")
     }
 
+    // Sade düzen iç ekranlar (2026-11-27 Kağan: "her ekranı kontrol et"): klasör, alt klasör, kendi defter okuyucusu ve panelleri
+    func testSadeIc() throws {
+        app.launchArguments = ["-ornek", "-duzen", "sade"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        XCTAssertTrue(app.buttons["yeniKitap"].firstMatch.waitForExistence(timeout: 15))
+        func adGir(_ ad: String) {
+            let alan = app.alerts.textFields.firstMatch
+            if alan.waitForExistence(timeout: 5) { alan.typeText(ad); app.alerts.buttons["Tamam"].tap() }
+        }
+        app.buttons["yeniKitap"].firstMatch.tap()
+        let klasor = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Klasör'")).firstMatch
+        XCTAssertTrue(klasor.waitForExistence(timeout: 5))
+        cek("x0-yeni-menu")
+        klasor.tap(); adGir("Dersler")
+        let k = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kitap-k-'")).firstMatch
+        XCTAssertTrue(k.waitForExistence(timeout: 5))
+        k.tap()
+        XCTAssertTrue(app.buttons["klasorEkle"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1); cek("x1-bos-klasor")
+        app.buttons["klasorEkle"].firstMatch.tap()
+        if app.buttons["Alt klasör"].waitForExistence(timeout: 3) { app.buttons["Alt klasör"].tap(); adGir("Vize") }
+        app.buttons["klasorEkle"].firstMatch.tap()
+        if app.buttons["Çizgili defter"].waitForExistence(timeout: 3) { app.buttons["Çizgili defter"].tap(); adGir("Dalgalar") }
+        sleep(1); cek("x2-klasor")
+        let alt = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'altklasor-'")).firstMatch
+        if alt.waitForExistence(timeout: 3) {
+            alt.tap(); sleep(1); cek("x3-alt-klasor")
+            if app.buttons["geri-liste"].firstMatch.exists { app.buttons["geri-liste"].firstMatch.tap(); sleep(1) }
+        }
+        let oge = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'k-'")).firstMatch
+        XCTAssertTrue(oge.waitForExistence(timeout: 5))
+        oge.tap()
+        XCTAssertTrue(app.buttons["geri"].waitForExistence(timeout: 10))
+        sleep(3); cek("x4-okuyucu")
+        if app.buttons["arac-kalem"].exists {
+            app.buttons["arac-kalem"].tap(); sleep(1); app.buttons["arac-kalem"].tap(); sleep(1)
+            cek("x5-renk-paneli")
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(1)
+        }
+        if app.buttons["sayfaMenu"].exists {
+            app.buttons["sayfaMenu"].tap(); sleep(1); cek("x6-sayfa-menusu")
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap(); sleep(1)
+        }
+        if app.buttons["icindekiler"].exists {
+            app.buttons["icindekiler"].tap(); sleep(1); cek("x7-icindekiler")
+            app.buttons["icindekiler"].tap(); sleep(1)
+        }
+        if app.buttons["notEkle"].exists {
+            app.buttons["notEkle"].tap(); sleep(2); cek("x8-not-editoru")
+            if app.buttons["notBitti"].waitForExistence(timeout: 3) { app.buttons["notBitti"].tap(); sleep(1) }
+        }
+        if app.buttons["yanYana"].exists {
+            app.buttons["yanYana"].tap(); sleep(2); cek("x9-yanyana-secici")
+            let vaz = app.buttons["Vazgeç"]
+            if vaz.waitForExistence(timeout: 3) { vaz.tap(); sleep(1) }
+        }
+        app.buttons["geri"].tap(); sleep(1)
+        if app.alerts.buttons["Kaydet"].firstMatch.exists { app.alerts.buttons["Kaydet"].firstMatch.tap() }
+        sleep(1); cek("x10-kayit-sonrasi")
+    }
+
     // Kendi kitabını oluştur: yeni kitap menüsü → defter türü → ad → doğrudan okuyucu (bölüm/part adımı yok)
     func testKendiKitap() throws {
         XCUIDevice.shared.orientation = .portrait

@@ -1,5 +1,6 @@
 import UIKit
 import PencilKit
+import UniformTypeIdentifiers
 
 // Seçim aracı: kalemle daire çizerek çizgileri seç; kutuyu sürükleyip taşı, köşeden büyüt/küçült;
 // renk, kalınlık, çoğalt, kopyala, kes, sil. Değişiklikler geri alınabilir.
@@ -416,6 +417,23 @@ final class SecimKontrol: NSObject {
         guard let k = katman else { return }
         let s = k.tuval.drawing.strokes
         SecimPanosu.kopya = secili.filter { $0 < s.count }.map { s[$0] }
+        sistemPanosunaYaz(SecimPanosu.kopya)
+    }
+    /// 2026-11-27 Kağan: "kopyaladığımı başka uygulamaya yapıştıramıyorum" — kök neden: kopya yalnız uygulama içi
+    /// `SecimPanosu`'ndaydı, iOS panosuna hiç yazılmıyordu. Artık seçim PNG resim olarak (şeffaf zemin, açık temada çizilir:
+    /// koyu modda PencilKit siyah mürekkebi beyaza çevirmesin) sistem panosuna da yazılır; Notlar, Mesajlar vb. yapıştırır.
+    private func sistemPanosunaYaz(_ cizgiler: [PKStroke]) {
+        guard let ilk = cizgiler.first else { return }
+        var u = ilk.renderBounds
+        for c in cizgiler.dropFirst() { u = u.union(c.renderBounds) }
+        let alan = u.insetBy(dx: -12, dy: -12)
+        guard alan.width > 1, alan.height > 1 else { return }
+        var resim: UIImage?
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            resim = PKDrawing(strokes: cizgiler).image(from: alan, scale: max(2, UIScreen.main.scale))
+        }
+        guard let png = resim?.pngData() else { return }
+        UIPasteboard.general.setItems([[UTType.png.identifier: png]], options: [:])
     }
     private func kes() { kopyala(); sil() }
     func secimiSil() { sil() }

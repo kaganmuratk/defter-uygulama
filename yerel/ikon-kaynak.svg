@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <filter id="b1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="120"/></filter>
+    <filter id="b2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <linearGradient id="uc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f7f4"/>
+      <stop offset="0.55" stop-color="#bfe9d4"/>
+      <stop offset="1" stop-color="#34e3a0"/>
+    </linearGradient>
+    <linearGradient id="kenar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#010302"/>
+  <ellipse cx="800" cy="820" rx="420" ry="260" fill="#12aa68" opacity="0.42" filter="url(#b1)" transform="rotate(-20 800 820)"/>
+  <ellipse cx="80" cy="980" rx="300" ry="260" fill="#086e42" opacity="0.40" filter="url(#b1)"/>
+  <ellipse cx="500" cy="80" rx="260" ry="120" fill="#2ee59d" opacity="0.10" filter="url(#b1)"/>
+  <!-- uç parıltısı -->
+  <ellipse cx="512" cy="800" rx="90" ry="50" fill="#34e3a0" opacity="0.55" filter="url(#b2)"/>
+  <!-- dolma kalem ucu -->
+  <g transform="translate(512 520) scale(0.86)">
+    <clipPath id="uc-kes"><path d="M -150 -230 C -150 -262 -130 -270 -100 -270 L 100 -270 C 130 -270 150 -262 150 -230 L 150 -150 C 150 -20 70 120 0 300 C -70 120 -150 -20 -150 -150 Z"/></clipPath>
+    <g clip-path="url(#uc-kes)">
+      <rect x="-160" y="-280" width="320" height="600" fill="url(#uc)"/>
+      <rect x="-160" y="-280" width="320" height="600" fill="url(#kenar)"/>
+      <circle cx="0" cy="-30" r="26" fill="#010302"/>
+      <rect x="-4.5" y="-30" width="9" height="340" fill="#010302"/>
+    </g>
+  </g>
+</svg>
