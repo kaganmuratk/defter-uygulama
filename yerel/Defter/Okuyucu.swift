@@ -81,9 +81,14 @@ final class OkuyucuKontrol: UIViewController, PDFPageOverlayViewProvider, PKCanv
         view.addInteraction(kalem)
         kurKalemCubugu()
         Senkron.ortak.acikPartlar.insert(part.id)
+        NotificationCenter.default.addObserver(self, selector: #selector(noktaKaydet), name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     private var yukleBasladi = false
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        noktaKaydet()
+    }
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         // Bölme kapatılınca (yan yana görünüm) ya da ekran gidince: değişiklik kaybolmasın, part "açık" sayılmasın
@@ -114,6 +119,11 @@ final class OkuyucuKontrol: UIViewController, PDFPageOverlayViewProvider, PKCanv
         // Eklenen boş sayfaları yerlerine koy (sırayla; bir ek sayfa başka bir ek sayfanın ardından gelebilir)
         for ek in kayit.ekSayfalar { ekSayfaYerlestir(ek, belge: doc) }
         if kendiPart { sayfaDuzeniniUygula(doc) }
+        // 2026-11-27 Kağan: "hep en baştan açılıyor". Kök neden: `pdfView.document = doc` hemen ilk sayfa için PDFViewPageChanged
+        // gönderiyor, sayfaDegisti() bunu Konum.sonYaz ile kaydedip asıl konumu eziyordu. Hedef önce okunur, geri yüklenene kadar yazılmaz.
+        konumHazir = false
+        acilisAnahtari = (durum == "yarim" ? Konum.kaldim(part.id) : nil) ?? Konum.son(part.id)
+        acilisNoktasi = acilisAnahtari != nil && acilisAnahtari == Konum.son(part.id) ? Konum.nokta(part.id) : nil
         pdfView.document = doc
         // 2026-11-17 Kağan: "sayfa içindeyken birden ilk sayfaya gidiyor". En güçlü aday: ekranın en üst kenarına
         // (durum çubuğu bölgesine) değen el, iOS'un "en başa kaydır" (scrollsToTop) davranışını tetikliyor. Kapatıldı.
@@ -145,13 +155,30 @@ final class OkuyucuKontrol: UIViewController, PDFPageOverlayViewProvider, PKCanv
 
     private func kaldigiYereGit() {
         bilerekGitti()
+        konumHazir = true
+        defer { sayfaDegisti() }   // hedef ilk sayfaysa bildirim gelmez: panel/konum yine güncellensin
         if let h = acilisHedefi { acilisHedefi = nil; if hedefeGit(h) { return } }
-        // Önce "Burada kaldım" sayfası (işaret duruyorsa), yoksa en son çıkılan sayfa
-        let isaretli = durum == "yarim" ? Konum.kaldim(part.id) : nil
-        if let a = isaretli ?? Konum.son(part.id), sayfaVarMi(a) { sayfayaGit(a); return }
+        // Önce "Burada kaldım" sayfası (işaret duruyorsa), yoksa en son çıkılan sayfa (+ sayfa içi kaydırma noktası)
+        if let a = acilisAnahtari, sayfaVarMi(a) {
+            if let n = acilisNoktasi, let p = sayfaBul(a) { pdfView.go(to: PDFDestination(page: p, at: n)) } else { sayfayaGit(a) }
+            return
+        }
         guard let doc = pdfView.document, let sira = IcerikYonetici.ortak.ilerleme[part.id]?.sayfa,
               let i = sayfalar.firstIndex(where: { $0.bolumSira == sira }), let p = doc.page(at: i) else { return }
         pdfView.go(to: p)
+    }
+    private var konumHazir = false
+    private var acilisAnahtari: String?
+    private var acilisNoktasi: CGPoint?
+    private func sayfaBul(_ anahtar: String) -> PDFPage? {
+        guard let doc = pdfView.document else { return nil }
+        for i in 0..<doc.pageCount { if let p = doc.page(at: i), anahtarlar[ObjectIdentifier(p)] == anahtar { return p } }
+        return nil
+    }
+    /// Sayfa + sayfa içi görünen üst nokta (çıkarken, bölme kapanırken, uygulama arka plana geçerken)
+    @objc private func noktaKaydet() {
+        guard konumHazir, let h = pdfView.currentDestination, let p = h.page, let a = anahtarlar[ObjectIdentifier(p)] else { return }
+        Konum.noktaYaz(part.id, a, h.point)
     }
 
     private func olcekleriAyarla() {
@@ -512,6 +539,7 @@ final class OkuyucuKontrol: UIViewController, PDFPageOverlayViewProvider, PKCanv
 
     // MARK: İlerleme
     @objc private func sayfaDegisti() {
+        guard konumHazir else { return }   // belge yüklenirken gelen ilk-sayfa bildirimi kayıtlı konumu ezmesin
         guard let p = pdfView.currentPage, let anahtar = anahtarlar[ObjectIdentifier(p)] else { return }
         let indeks = pdfView.document?.index(for: p) ?? -1
         if indeks == 0, oncekiSayfaIndeksi >= 2, Date().timeIntervalSince(sonBilerekGitme) > 1.5 {

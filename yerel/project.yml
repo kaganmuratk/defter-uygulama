@@ -50,6 +50,15 @@ targets:
           - PlusJakartaSans.ttf
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Nota görsel eklemek için fotoğraf çekmek gerekir.
+        # 2026-11-27 Kağan: "Paylaş menüsünde Defter yok". PDF belge türü kaydı → Paylaş/Aktar ve Dosyalar'da "Defter'de aç";
+        # dosya içeri kopyalanır (Documents/Inbox), onOpenURL kendi kitap olarak alır, Inbox kopyası silinir.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+        LSSupportsOpeningDocumentsInPlace: false
   DefterUITests:
     type: bundle.ui-testing
     platform: iOS

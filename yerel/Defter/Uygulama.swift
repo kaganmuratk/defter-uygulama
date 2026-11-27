@@ -15,6 +15,7 @@ struct DefterUygulamasi: App {
                 .environmentObject(senkron)
                 .tint(Tema.vurgu)
                 .preferredColorScheme(TemaSecimi(rawValue: tema)?.sema)
+                .onOpenURL { pdfIceAl($0) }   // Paylaş/Aktar → Defter: PDF kendi kitap olur
         }
         .onChange(of: evre) { _, yeni in
             if yeni == .background { Yedek.ortak.simdi(); return }
@@ -22,6 +23,17 @@ struct DefterUygulamasi: App {
             Task { await icerik.indir(); await senkron.hepsi() }
         }
     }
+}
+
+/// Başka uygulamadan (Paylaş menüsü, Dosyalar) gelen PDF'i kendi kitap olarak ekler; iOS'un Inbox kopyasını siler.
+@MainActor func pdfIceAl(_ url: URL) {
+    guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return }
+    let eris = url.startAccessingSecurityScopedResource()
+    defer {
+        if eris { url.stopAccessingSecurityScopedResource() }
+        if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+    }
+    IcerikYonetici.ortak.kendiKitapOlustur(url.deletingPathExtension().lastPathComponent, pdf: url)
 }
 
 struct KokEkran: View {
