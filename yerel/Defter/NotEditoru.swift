@@ -76,6 +76,7 @@ final class NotEditoru: UIViewController, UITextViewDelegate, PKCanvasViewDelega
 
         tuval.backgroundColor = UIColor(white: 1, alpha: 0.2)
         tuval.isOpaque = false
+        tuval.overrideUserInterfaceStyle = .light   // koyu arayüzde mürekkep rengi tersine dönmesin
         tuval.layer.cornerRadius = 10
         tuval.drawingPolicy = Ayar.ornek ? .anyInput : .pencilOnly
         if let d = not.cizim, let c = try? PKDrawing(data: d) { tuval.drawing = c }

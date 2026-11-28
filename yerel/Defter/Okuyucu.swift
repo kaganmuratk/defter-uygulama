@@ -1129,6 +1129,8 @@ final class SayfaKatmani: UIView {
         backgroundColor = .clear
         tuval.backgroundColor = .clear
         tuval.isOpaque = false
+        // Kâğıt hep beyaz: koyu arayüzde PencilKit mürekkebi tersine çevirir (siyah → açık gri). Tuval hep açık modda çizer.
+        tuval.overrideUserInterfaceStyle = .light
         tuval.isScrollEnabled = false
         tuval.translatesAutoresizingMaskIntoConstraints = false
         tuval.accessibilityIdentifier = "tuval-" + anahtar
