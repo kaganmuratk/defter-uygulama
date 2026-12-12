@@ -343,6 +343,52 @@ final class Tur5Sinavi: XCTestCase {
     private func cek(_ ad: String) {
         let e = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); e.name = ad; e.lifetime = .keepAlways; add(e)
     }
+    // Kağan 2026-12-12: defter/PDF'i klasöre taşıma + Paylaş → Mürekkep'te "nereye kaydedilsin?"
+    func testTasiVeIceAktar() throws {
+        XCUIDevice.shared.orientation = .portrait
+        app.launchArguments += ["-iceAktarTesti"]
+        app.launch()
+        // 1) Paylaşımla gelen PDF: önce sorar
+        let kaydet = app.buttons["iceAktarKaydet"]
+        XCTAssertTrue(kaydet.waitForExistence(timeout: 15), "Nereye kaydedilsin penceresi açılmadı")
+        cek("t1-ice-aktar-soru")
+        // yeni klasör aç ve onu seç
+        app.buttons["hedefYeniKlasor"].tap()
+        let alan = app.alerts.textFields.firstMatch
+        XCTAssertTrue(alan.waitForExistence(timeout: 5)); alan.typeText("Dalgalar"); app.alerts.buttons["Tamam"].tap()
+        sleep(1); cek("t2-yeni-klasor-secili")
+        kaydet.tap()
+        let klasor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kitap-k-'")).firstMatch
+        XCTAssertTrue(klasor.waitForExistence(timeout: 5))
+        sleep(1); cek("t3-kaydedildi")
+        // 2) Ana sayfada yeni defter → Taşı… → Dalgalar
+        app.buttons["yeniKitap"].tap()
+        app.buttons["Çizgili defter"].tap()
+        let a2 = app.alerts.textFields.firstMatch
+        XCTAssertTrue(a2.waitForExistence(timeout: 5)); a2.typeText("Hafta 5"); app.alerts.buttons["Tamam"].tap()
+        sleep(1)
+        let defter = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kitap-k-' AND label CONTAINS 'Hafta 5'")).firstMatch
+        XCTAssertTrue(defter.waitForExistence(timeout: 5), "Yeni defter görünmedi")
+        defter.press(forDuration: 1.2)
+        let tasi = app.buttons["Taşı…"]
+        XCTAssertTrue(tasi.waitForExistence(timeout: 5), "Taşı menüsü yok")
+        cek("t4-tasi-menusu")
+        tasi.tap()
+        let hedef = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tasi-k-'")).firstMatch
+        XCTAssertTrue(hedef.waitForExistence(timeout: 5), "Taşı hedefleri yok")
+        cek("t5-tasi-hedefleri")
+        hedef.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hafta 5'")).firstMatch.exists, "Defter ana sayfada kaldı")
+        cek("t6-tasindi-ana-sayfa")
+        // 3) Klasörün içinde ikisi de olmalı
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'kitap-k-'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["klasorEkle"].waitForExistence(timeout: 10))
+        sleep(1); cek("t7-klasor-icerigi")
+        XCTAssertTrue(app.staticTexts["Hafta 5"].exists || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hafta 5'")).firstMatch.exists, "Taşınan defter klasörde yok")
+        XCTAssertTrue(app.staticTexts["Dalgalar notları"].exists || app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dalgalar notları'")).firstMatch.exists, "Gelen PDF klasörde yok")
+    }
+
     func testKlasorVeOkuyucu() throws {
         XCUIDevice.shared.orientation = .portrait
         app.launch()

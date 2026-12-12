@@ -105,6 +105,8 @@ struct KutuphaneEkrani: View {
     @State private var ayarAcik = false
     @State private var adIstegi: AdIstegi?
     @State private var silIstegi: SilIstegi?
+    @State private var tasiIstegi: TasiIstegi?
+    @State private var gelen: GelenPdf?          // Paylaş → Mürekkep ile gelen PDF (icerik.gelenPdf'in ekrandaki kopyası)
     @State private var pdfSec = false
     @State private var aramaAcik = false
     @State private var arama = ""
@@ -142,8 +144,12 @@ struct KutuphaneEkrani: View {
             .navigationDestination(for: BolumSecimi.self) { s in BolumEkrani(ders: s.ders, bolum: s.bolum, ac: ac) }
         }
         .sheet(isPresented: $ayarAcik) { AyarEkrani() }
-        .adSorusu($adIstegi).silOnayi($silIstegi)
+        .adSorusu($adIstegi).silOnayi($silIstegi).tasiSayfasi($tasiIstegi)
         .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
+        // Paylaş → Mürekkep: okuyucu kapalıyken ana ekranda, açıkken okuyucunun üstünde sorar
+        .sheet(item: Binding(get: { acikPart == nil ? gelen : nil }, set: { if $0 == nil { gelen = nil } })) { g in iceAktar(g) }
+        .onAppear { gelen = icerik.gelenPdf }
+        .onChange(of: icerik.gelenPdf?.id) { _, _ in gelen = icerik.gelenPdf }
         .fullScreenCover(isPresented: Binding(get: { acikPart != nil }, set: { if !$0 { acikPart = nil } })) {
             if let acik = acikPart {
                 BolunmusEkran(
@@ -157,6 +163,7 @@ struct KutuphaneEkrani: View {
                         AnyView(OkuyucuEkrani(partOzet: i.0, part: i.1, kapat: { ikinciPart = nil }, ikinciBolme: true).id("2-" + i.1.id))
                     })
                 .ignoresSafeArea(.container, edges: .bottom)
+                .sheet(item: Binding(get: { acikPart != nil ? gelen : nil }, set: { if $0 == nil { gelen = nil } })) { g in iceAktar(g) }
                 .sheet(isPresented: $seciciAcik) {
                     YanYanaSecici(icerik: icerik, haric: [acik.1.id] + (ikinciPart.map { [$0.1.id] } ?? [])) { o in
                         if let p = icerik.part(o.id) { ikinciPart = (o, p) }
@@ -165,6 +172,14 @@ struct KutuphaneEkrani: View {
                 }
             }
         }
+    }
+
+    private func iceAktar(_ g: GelenPdf) -> some View {
+        IceAktarSayfasi(gelen: g) { p, acilsin in
+            gelenPdfBitti(); gelen = nil
+            if acilsin, let p { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { ac(p) } }
+        }
+        .environmentObject(icerik)
     }
 
     private var ust: some View {
@@ -250,7 +265,8 @@ struct KutuphaneEkrani: View {
     @ViewBuilder private func kitapMenusu(_ d: Ders) -> some View {
         if d.id.hasPrefix("k-") {
             Button { adIstegi = AdIstegi(baslik: d.klasor == true ? "Klasörün adı" : "Kitabın adı", ilk: d.baslik) { icerik.kitapAdi(d.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
-            if icerik.tekPart(d) != nil {
+            if let p = icerik.tekPart(d) {
+                TasiDugmesi { tasiIstegi = TasiIstegi(partId: p.id, dersId: d.id, bolumNo: d.bolumler[0].no, ad: d.baslik) }
                 Button { icerik.klasoreCevir(d.id) } label: { Label("Klasöre çevir", systemImage: "folder.badge.plus") }
             }
             Button(role: .destructive) { silIstegi = SilIstegi(ad: d.baslik) { icerik.kitapSil(d.id) } } label: { Label("Sil", systemImage: "trash") }
@@ -600,6 +616,7 @@ struct KitapEkrani: View {
     @State private var adIstegi: AdIstegi?
     @State private var silIstegi: SilIstegi?
     @State private var pdfSec = false
+    @State private var tasiIstegi: TasiIstegi?
     init(ders: Ders, ac: @escaping (PartOzet) -> Void) { ilk = ders; self.ac = ac }
     private var klasorMu: Bool { ilk.klasor == true || ders.klasor == true }
     private var duzOgeler: [PartOzet] { ders.bolumler.first { $0.no == 0 }?.partlar ?? [] }
@@ -611,7 +628,7 @@ struct KitapEkrani: View {
         .background(Atmosfer())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .adSorusu($adIstegi).silOnayi($silIstegi)
+        .adSorusu($adIstegi).silOnayi($silIstegi).tasiSayfasi($tasiIstegi)
         .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
     }
 
@@ -655,6 +672,7 @@ struct KitapEkrani: View {
                 SadePartSatiri(part: p, ac: ac, ayirici: i > 0 || !altKlasorler.isEmpty)
                     .contextMenu {
                         Button { adIstegi = AdIstegi(baslik: "Adı", ilk: p.baslik) { icerik.partAdi(ders.id, 0, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                        TasiDugmesi { tasiIstegi = TasiIstegi(partId: p.id, dersId: ders.id, bolumNo: 0, ad: p.baslik) }
                         Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, 0, p.id) } } label: { Label("Sil", systemImage: "trash") }
                     }
             }
@@ -784,6 +802,7 @@ struct KitapEkrani: View {
                         PartKarti(part: p, ac: ac)
                             .contextMenu {
                                 Button { adIstegi = AdIstegi(baslik: "Adı", ilk: p.baslik) { icerik.partAdi(ders.id, 0, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                                TasiDugmesi { tasiIstegi = TasiIstegi(partId: p.id, dersId: ders.id, bolumNo: 0, ad: p.baslik) }
                                 Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, 0, p.id) } } label: { Label("Sil", systemImage: "trash") }
                             }
                     }
@@ -874,6 +893,7 @@ struct BolumEkrani: View {
     @State private var adIstegi: AdIstegi?
     @State private var silIstegi: SilIstegi?
     @State private var pdfSec = false
+    @State private var tasiIstegi: TasiIstegi?
     init(ders: Ders, bolum: Bolum, ac: @escaping (PartOzet) -> Void) { ilkDers = ders; ilkBolum = bolum; self.ac = ac }
     private var ders: Ders { icerik.dersler.first { $0.id == ilkDers.id } ?? ilkDers }
     private var bolum: Bolum { ders.bolumler.first { $0.no == ilkBolum.no } ?? ilkBolum }
@@ -905,7 +925,7 @@ struct BolumEkrani: View {
         .background(Atmosfer())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
-        .adSorusu($adIstegi).silOnayi($silIstegi)
+        .adSorusu($adIstegi).silOnayi($silIstegi).tasiSayfasi($tasiIstegi)
         .fileImporter(isPresented: $pdfSec, allowedContentTypes: [.pdf], onCompletion: pdfAl)
     }
 
@@ -922,6 +942,7 @@ struct BolumEkrani: View {
                         .contextMenu {
                             if kendi {
                                 Button { adIstegi = AdIstegi(baslik: "Adı", ilk: p.baslik) { icerik.partAdi(ders.id, bolum.no, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                                TasiDugmesi { tasiIstegi = TasiIstegi(partId: p.id, dersId: ders.id, bolumNo: bolum.no, ad: p.baslik) }
                                 Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, bolum.no, p.id) } } label: { Label("Sil", systemImage: "trash") }
                             }
                         }
@@ -968,6 +989,7 @@ struct BolumEkrani: View {
                             .contextMenu {
                                 if kendi {
                                     Button { adIstegi = AdIstegi(baslik: "Part'ın adı", ilk: p.baslik) { icerik.partAdi(ders.id, bolum.no, p.id, $0) } } label: { Label("Adı değiştir", systemImage: "pencil") }
+                                    TasiDugmesi { tasiIstegi = TasiIstegi(partId: p.id, dersId: ders.id, bolumNo: bolum.no, ad: p.baslik) }
                                     Button(role: .destructive) { silIstegi = SilIstegi(ad: p.baslik) { icerik.partSil(ders.id, bolum.no, p.id) } } label: { Label("Sil", systemImage: "trash") }
                                 }
                             }

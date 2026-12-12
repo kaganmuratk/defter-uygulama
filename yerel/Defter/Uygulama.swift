@@ -28,7 +28,8 @@ struct DefterUygulamasi: App {
     }
 }
 
-/// Başka uygulamadan (Paylaş menüsü, Dosyalar) gelen PDF'i kendi kitap olarak ekler; iOS'un Inbox kopyasını siler.
+/// Başka uygulamadan (Paylaş menüsü, Dosyalar) gelen PDF: önce geçici kopyaya alınır, iOS'un Inbox kopyası silinir;
+/// sonra "Nereye kaydedilsin?" penceresi açılır (Kağan 2026-12-12: Notability gibi önce sorsun). Kaydedilince geçici kopya silinir.
 @MainActor func pdfIceAl(_ url: URL) {
     guard url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return }
     let eris = url.startAccessingSecurityScopedResource()
@@ -36,7 +37,19 @@ struct DefterUygulamasi: App {
         if eris { url.stopAccessingSecurityScopedResource() }
         if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
     }
-    IcerikYonetici.ortak.kendiKitapOlustur(url.deletingPathExtension().lastPathComponent, pdf: url)
+    let klasor = FileManager.default.temporaryDirectory.appendingPathComponent("gelen-" + String(UUID().uuidString.prefix(8)), isDirectory: true)
+    let kopya = klasor.appendingPathComponent(url.lastPathComponent)
+    do {
+        try FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: url, to: kopya)
+    } catch { Tani.yaz("Gelen PDF kopyalanamadı", error.localizedDescription); return }
+    IcerikYonetici.ortak.gelenPdf = GelenPdf(url: kopya)
+}
+
+/// İçe aktarma penceresi kapanınca geçici kopyayı siler
+@MainActor func gelenPdfBitti() {
+    if let u = IcerikYonetici.ortak.gelenPdf?.url { try? FileManager.default.removeItem(at: u.deletingLastPathComponent()) }
+    IcerikYonetici.ortak.gelenPdf = nil
 }
 
 struct KokEkran: View {
@@ -48,7 +61,17 @@ struct KokEkran: View {
             else if icerik.anahtarGerekli && !Ayar.ornek { AnahtarEkrani() }
             else { KutuphaneEkrani() }
         }
-        .task { await icerik.indir(); await Senkron.ortak.hepsi() }
+        .task {
+            // UI testi: Paylaş → Mürekkep ile PDF gelmiş gibi (testTasiVeIceAktar)
+            if ProcessInfo.processInfo.arguments.contains("-iceAktarTesti") {
+                let u = FileManager.default.temporaryDirectory.appendingPathComponent("Dalgalar notları.pdf")
+                try? UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).writePDF(to: u) { c in
+                    c.beginPage(); ("Dalgalar — test" as NSString).draw(at: CGPoint(x: 60, y: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 28)])
+                }
+                pdfIceAl(u)
+            }
+            await icerik.indir(); await Senkron.ortak.hepsi()
+        }
     }
 }
 

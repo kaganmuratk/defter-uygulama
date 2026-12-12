@@ -65,15 +65,17 @@ extension IcerikYonetici {
         kendi.append(Ders(id: KendiDepo.yeniId(), baslik: ad, kaynak: nil, bolumler: [])); kendiKaydet()
     }
     /// Yeni kendi kitap: arkada tek bölüm + tek part, ekranda yalnız kitap ve sayfaları (alt alta). desen: boş defterin sayfa deseni; pdf verilirse PDF kitabı.
-    func kendiKitapOlustur(_ ad: String, desen: String = "cizgili", pdf: URL? = nil) {
+    @discardableResult
+    func kendiKitapOlustur(_ ad: String, desen: String = "cizgili", pdf: URL? = nil) -> PartOzet? {
         let id = KendiDepo.yeniId()
         kendi.append(Ders(id: id, baslik: ad, kaynak: nil, bolumler: [Bolum(no: 1, baslik: ad, partlar: [])]))
         kendiKaydet()
-        partEkle(id, 1, ad: ad, desen: desen, pdf: pdf)
-        // PDF kopyalanamadıysa boş kitap kalmasın
-        if kendi.first(where: { $0.id == id })?.bolumler.first?.partlar.isEmpty == true {
+        guard let p = partEkle(id, 1, ad: ad, desen: desen, pdf: pdf) else {
+            // PDF kopyalanamadıysa boş kitap kalmasın
             kendi.removeAll { $0.id == id }; kendiKaydet()
+            return nil
         }
+        return p
     }
     /// Kendi kitap tek bölüm + tek part'tan oluşuyorsa o part (doğrudan açılır); aksi halde nil
     func tekPart(_ d: Ders) -> PartOzet? {
@@ -81,9 +83,12 @@ extension IcerikYonetici {
         return d.bolumler[0].partlar[0]
     }
     /// Yeni klasör: boş açılır, içine defter/PDF ve alt klasör eklenir. Klasörün doğrudan öğeleri "bölüm 0" içinde durur.
-    func klasorOlustur(_ ad: String) {
-        kendi.append(Ders(id: KendiDepo.yeniId(), baslik: ad, kaynak: nil, bolumler: [Bolum(no: 0, baslik: ad, partlar: [])], klasor: true))
+    @discardableResult
+    func klasorOlustur(_ ad: String) -> String {
+        let id = KendiDepo.yeniId()
+        kendi.append(Ders(id: id, baslik: ad, kaynak: nil, bolumler: [Bolum(no: 0, baslik: ad, partlar: [])], klasor: true))
         kendiKaydet()
+        return id
     }
     /// Tek defterlik/PDF'lik kitabı klasöre çevirir: içindeki öğe klasörün doğrudan öğesi olur, yenileri eklenebilir
     func klasoreCevir(_ id: String) {
@@ -112,24 +117,28 @@ extension IcerikYonetici {
     }
 
     /// desen: boş part'ın sayfa deseni; pdf (dosya adresi) verilirse içe aktarılır
-    func partEkle(_ dersId: String, _ bolumNo: Int, ad: String, desen: String = "cizgili", pdf: URL? = nil) {
+    @discardableResult
+    func partEkle(_ dersId: String, _ bolumNo: Int, ad: String, desen: String = "cizgili", pdf: URL? = nil) -> PartOzet? {
         let id = KendiDepo.yeniId()
         var m = KendiParca(desen: desen)
         if let pdf {
             // Çok sayfalı kitaplar için dosya doğrudan kopyalanır (belleğe alınmaz); sayfalar okuyucuda tembel yüklenir
             let hedef = KendiDepo.pdfURL(id)
-            do { try FileManager.default.copyItem(at: pdf, to: hedef) } catch { Tani.yaz("PDF kopyalanamadı", error.localizedDescription); return }
+            do { try FileManager.default.copyItem(at: pdf, to: hedef) } catch { Tani.yaz("PDF kopyalanamadı", error.localizedDescription); return nil }
             guard let belge = PDFDocument(url: hedef), belge.pageCount > 0, !belge.isLocked else {
-                try? FileManager.default.removeItem(at: hedef); Tani.yaz("PDF açılamadı", ad); return
+                try? FileManager.default.removeItem(at: hedef); Tani.yaz("PDF açılamadı", ad); return nil
             }
             m.pdf = true; m.sayfa = belge.pageCount
         }
         var tum = KendiDepo.meta; tum[id] = m; KendiDepo.meta = tum
+        var eklenen: PartOzet?
         degistir(dersId) { d in
             guard let i = d.bolumler.firstIndex(where: { $0.no == bolumNo }) else { return }
             let no = (d.bolumler[i].partlar.map { $0.no }.max() ?? 0) + 1
-            d.bolumler[i].partlar.append(PartOzet(no: no, baslik: ad, kitap: nil, id: id, hazir: true))
+            let p = PartOzet(no: no, baslik: ad, kitap: nil, id: id, hazir: true)
+            d.bolumler[i].partlar.append(p); eklenen = p
         }
+        return eklenen
     }
     func partAdi(_ dersId: String, _ bolumNo: Int, _ partId: String, _ ad: String) {
         degistir(dersId) { d in

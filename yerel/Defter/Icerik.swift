@@ -40,6 +40,7 @@ final class IcerikYonetici: ObservableObject {
     static let ortak = IcerikYonetici()
     @Published var plan: Plan?
     @Published var kendi: [Ders] = []            // kullanıcının kendi kitapları (Kendi.swift)
+    @Published var gelenPdf: GelenPdf?           // Paylaş → Mürekkep ile gelen, "nereye kaydedilsin?" bekleyen PDF (Tasi.swift)
     @Published var ilerleme: [String: Ilerleme] = [:]
     @Published var indirme: String = ""          // Ayarlar'da gösterilen çevrimdışı kopya durumu
     @Published var anahtarGerekli = false
